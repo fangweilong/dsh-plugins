@@ -1,0 +1,9 @@
+node_modules/
+.scratch/
+*.log
+out-*.png
+
+# Test fixtures keep their own throwaway repositories, created locally so the git-badge
+# fallbacks can be exercised. Only the working files ship; the .git directories must not
+# turn into gitlinks (the outer repo would then record a submodule it can never clone).
+scripts/*/fixtures/*/.git/

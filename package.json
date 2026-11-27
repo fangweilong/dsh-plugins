@@ -1,0 +1,11 @@
+{
+  "name": "dsh-plugins",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A monorepo of DeepSeek Harness plugin bundles.",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "smoke:sidebar-refined": "node scripts/sidebar-refined/smoke-host.mjs && node scripts/sidebar-refined/smoke-client.mjs"
+  }
+}
