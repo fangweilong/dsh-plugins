@@ -2,6 +2,6 @@
   "meta": {
     "title": "Sidebar Refined",
     "description": "Groups workspaces into cards, makes the tree level readable, marks running and pending sessions with a configurable ring or badge, docks every active session — and every finished one you have not read yet — under the workspace list, folds the hover row actions into one menu, labels each row with its project type and git state, and lets you replace the brand mark and name. Every decoration has its own switch on the plugin's page in Settings; choices are written to the DSH configuration file.",
-    "detail": "docs/DETAIL.md"
+    "detail": "docs/DETAIL.en.md"
   }
 }

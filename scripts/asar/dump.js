@@ -1,5 +1,5 @@
-// Dump any file or directory inside app.asar to a local path, because plain Node cannot read asar archives.
-// Inputs come from environment variables: ASAR_SRC (path inside the archive), ASAR_DST (local output file).
+// 把 app.asar 里的任意文件或目录导出到本地路径，因为裸 Node 读不了 asar 归档。
+// 输入取自环境变量：ASAR_SRC（归档内的路径）、ASAR_DST（本地输出文件）。
 const fs = require('fs')
 
 const src = process.env.ASAR_SRC

@@ -1,9 +1,8 @@
 /**
- * Local smoke test for the client half. There is no browser here, so this drives the module the
- * way the Module Loader does — capture factory(require), call apply(ctx) with stub slots/locale,
- * then resolve the registered components into a small element tree and inspect the result.
- * It proves the components' logic and data plumbing; it cannot prove how they look.
- */
+* client 半边的本地冒烟测试。这里没有浏览器，所以按 Module Loader 的方式驱动这个模块：截获
+* factory(require)，用打桩的 slots/locale 调 apply(ctx)，再把注册的组件解析成一棵小元素树看结果。
+* 它能证明组件的逻辑与数据链路，证明不了长什么样。
+*/
 
 let captured = null
 globalThis.window = {
@@ -90,7 +89,7 @@ module.apply({
 console.log('locale ns:', boundNamespace, 'dicts:', dicts.join(','))
 console.log('seats:', registered.map((entry) => `${entry.definition.name}#${entry.definition.id}@${entry.definition.order}`).join(' | '))
 
-/** Resolve an element tree through function components, the way a renderer would. */
+/** 像渲染器那样把元素树穿过函数组件解析到底。 */
 function render(node) {
   if (node === null || node === undefined || node === false) return null
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -99,7 +98,7 @@ function render(node) {
   return { tag: node.type, props: node.props, children: node.children.map(render).filter((child) => child !== null) }
 }
 
-/** All text under a rendered tree. */
+/** 渲染后的树里的全部文本。 */
 function textOf(tree) {
   if (tree === null) return ''
   if (typeof tree === 'string') return tree
@@ -107,7 +106,7 @@ function textOf(tree) {
   return textOf(tree.children ?? [])
 }
 
-/** Find the first node carrying a class name. */
+/** 找到第一个带某个 class 名的节点。 */
 function byClass(tree, className) {
   if (!tree || typeof tree === 'string' || Array.isArray(tree)) {
     if (Array.isArray(tree)) {
@@ -131,12 +130,11 @@ function byClass(tree, className) {
 const seat = (name) => registered.find((entry) => entry.definition.name === name).Component
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// Mounting a seat is what starts the poll, so the first paint has no data yet — exactly like the
-// real sidebar. Warm it, let the fetch land, then inspect the steady state.
+// 挂上座才开始轮询，所以首帧还没有数据——和真侧边栏一样。先热一下，等 fetch 落地，再看稳定态。
 render(shim.createElement(seat('sidebar.footer.action'), {}))
 await wait(30)
 
-// The stylesheet must contain the scoped rules.
+// 样式表里必须有那些限定作用域的规则。
 const styleTree = render(shim.createElement(seat('sidebar.footer.action'), {}))
 if (styleTree.tag !== 'style') throw new Error('style host did not render a <style>: ' + styleTree.tag)
 const css = styleTree.children[0]
@@ -145,7 +143,7 @@ for (const required of ['[data-sidebar-list-area]', 'rowQuickActions', ':has(', 
 }
 console.log('stylesheet bytes:', css.length)
 
-// Generated per-workspace badge rules: the kind chip and the git summary on the header row.
+// 按工作区生成的徽章规则：标题行上的类型片与 git 摘要。
 const generated = css.split('\n').filter((line) => line.includes('[data-row-key='))
 console.log('generated rules:', generated.length)
 for (const line of generated) console.log('  ' + line)
@@ -159,14 +157,14 @@ for (const fragment of expected) {
 }
 if (css.includes('[data-row-key="workspace:w2"]::after')) throw new Error('w2 has no git, so it must not get a git badge')
 
-// Hover card content.
+// 悬停卡片内容。
 const hover = seat('sidebar.session.row.hover')
 const hoverTree = render(shim.createElement(hover, { sessionId: 's1' }))
 console.log('hover s1:', textOf(hoverTree).replace(/\s+/g, ' ').trim())
 const unknown = render(shim.createElement(hover, { sessionId: 'nope' }))
 console.log('hover unknown:', unknown)
 
-// Failure path: a missing host route keeps the previous badge rules instead of dropping them.
+// 失败路径：host 路由缺失时保留上一批徽章规则，而不是把它们丢掉。
 mode = 'failing'
 const failing = render(shim.createElement(seat('sidebar.footer.action'), {}))
 const failingCss = failing.children[0]

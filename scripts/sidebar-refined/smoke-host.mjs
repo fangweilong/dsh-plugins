@@ -1,8 +1,7 @@
 /**
- * Local smoke test for the host half. Runs the real route handler against a stub Cockpit context:
- * a fake registry over fixture directories and a subprocess stub backed by Node's own spawn.
- * Prints the JSON payload plus the status of several rejection cases.
- */
+* host 半边的本地冒烟测试。把真正的路由函数跑在打桩的 Cockpit context 上：一个盖在 fixture 目录上的
+* 假注册表，外加一个由 Node 自身 spawn 支撑的子进程桩。打印 JSON 负载和几个拒绝场景的状态码。
+*/
 import { existsSync } from 'node:fs'
 import { apply } from '../../packages/dsh-sidebar-refined/index.js'
 
@@ -22,9 +21,8 @@ const ctx = {
     if (name === 'webServer') return { register: (definition) => { route = definition; return () => {} }, getOrigin: () => 'http://127.0.0.1:8214' }
     if (name === 'workspaceRegistry') return { list: () => workspaces }
     if (name === 'subprocess') {
-      // The DSH host runs subprocesses out of process; inside this sandbox Node cannot pipe a
-      // child's stdio (spawn EPERM), so the stub replays the porcelain v2 output captured from the
-      // fixture repository instead of executing git.
+      // DSH host 是进程外起子进程的；这个沙箱里 Node 没法给子进程接管道 stdio（spawn EPERM），
+      // 所以桩直接回放从 fixture 仓库抓下来的 porcelain v2 输出，而不是真去执行 git。
       return {
         resolveExecutable: async (command) => command,
         spawn: (spec) => {
@@ -40,8 +38,8 @@ const ctx = {
               '? untracked.txt',
             ].join('\n')
             : ''
-          // frontend: an unborn branch makes git exit non-zero in the scripted case, so the HEAD
-          // fallback is exercised; java has no repository at all and never reaches git.
+          // frontend：脚本化的场景里，未出生的分支让 git 以非零退出，于是走到了读 HEAD 的兜底；
+          // java 干脆没有仓库，永远到不了 git。
           const exitCode = inFrontend ? 128 : inRust ? 0 : 1
           return {
             collected: { stdout: { readFrom: () => ({ text: stdout, nextOffset: stdout.length, lossy: false }) } },
@@ -58,7 +56,7 @@ const ctx = {
 apply(ctx)
 if (!route) throw new Error('route was not registered')
 
-/** Minimal response double that records what the handler wrote. */
+/** 最小响应替身，记录 handler 写出去的内容。 */
 function response() {
   return {
     statusCode: 0,

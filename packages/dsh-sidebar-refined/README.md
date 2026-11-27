@@ -1,5 +1,7 @@
 # dsh-sidebar-refined / 侧边栏精修
 
+中文 | [English](README.en.md)
+
 DeepSeek Harness Web 侧边栏的装饰 bundle（不改官方实现）。中文为主，英文术语保留原样：
 
 - **工作区卡片** — 每个工作区是一张圆角卡片，因此工作区之间的间隔是真正的间隔。

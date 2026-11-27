@@ -1,5 +1,5 @@
-// Non-recursive directory listing for app.asar paths (plain Node can read asar; the pattern tools cannot).
-// ASAR_SRC: ';'-separated directories. ASAR_DST: local output file. Entries print as "<kind> <size> <name>".
+// app.asar 路径的非递归目录列表（裸 Node 能读 asar；那几个模式工具不行）。
+// ASAR_SRC：目录，多个用 ';' 分隔。ASAR_DST：本地输出文件。条目按 "<kind> <size> <name>" 打印。
 const fs = require('fs')
 
 const dirs = (process.env.ASAR_SRC || '').split(';').filter(Boolean)

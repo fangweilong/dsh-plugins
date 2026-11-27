@@ -1,67 +1,61 @@
-# AGENTS.md — working in this repo
+# AGENTS.md — 在本仓库里干活
 
-Instructions for agents editing this repository. The global rules in `~/.dsh/AGENTS.md` still apply;
-this file only adds what is specific to DSH plugin bundles.
+中文 | [English](AGENTS.en.md)
 
-## Layout and ownership
+给编辑本仓库的 agent 看的说明。`~/.dsh/AGENTS.md` 里的全局规则依然生效，这里只补 DSH 插件 bundle
+特有的部分。
 
-- `packages/<bundle>/` is a fully self-contained bundle. One bundle never imports from another
-  directory unless it is declared as a workspace dependency, because each one is installed on its
-  own (`plugin_manager install_bundle target=<dir>`).
-- `scripts/` holds repository tooling only. Nothing outside `packages/` is shipped to DSH.
-- `.scratch/` is git-ignored; put asar dumps, screenshots and one-off probes there, never in
-  `packages/`.
+## 目录与归属
 
-## Bundle contract (the parts that break silently when wrong)
+- `packages/<bundle>/` 是完整自足的 bundle。一个 bundle 不从别的目录 import，除非它被声明成
+  workspace 依赖——因为每个都是单独安装的（`plugin_manager install_bundle target=<dir>`）。
+- `scripts/` 只放仓库工具。`packages/` 之外的东西都不会被投递到 DSH。
+- `.scratch/` 已被 git 忽略；asar dump、截图、一次性探针都放这里，永远不要放进 `packages/`。
 
-- `package.json`: `name` must equal the directory name (the client half passes it to
-  `window.__ModuleLoader__.load({ id })` and the Module Loader keys on it); keep `type: "module"`,
-  `exports` with `.` and `./client`, `dsh.bundle.patch`, `dsh.client.platform: "web"`, and a `files`
-  list that covers every runtime file.
-- `cordis.patch.yml` inserts one row: `- insert:` / `    - id: <short>` / `      name: <package>`.
-  Never edit the profile's own `package.json` or `cordis.patch.yml` by hand; install through
-  `plugin_manager`.
-- Host half (`index.js`): `export function apply(ctx)`, optional `export const inject`. Register
-  everything through `ctx.effect(...)` so it is disposed with the plugin.
-- Client half (`client.js`): no JSX, no bundler, no CSS-module import. React comes from
-  `require('react')`; CSS is a React-rendered `<style>` element (it disappears on unmount).
-- Visible text goes through the client locale service (`register` in a `try`/`catch` because a hot
-  re-apply hits "already registered").
+## Bundle 契约（写错时会静默失效的部分）
 
-## What the shipped sidebar exposes (measured, not guessed)
+- `package.json`：`name` 必须等于目录名（client 半边把它传给 `window.__ModuleLoader__.load({ id })`，
+  Module Loader 以它做键）；保持 `type: "module"`，`exports` 里有 `.` 与 `./client`，
+  `dsh.bundle.patch`、`dsh.client.platform: "web"` 到位，`files` 覆盖每一个运行时文件。
+- `cordis.patch.yml` 只插一行：`- insert:` / `    - id: <短名>` / `      name: <包名>`。永远不要手改
+  profile 自己的 `package.json` 或 `cordis.patch.yml`，要装就走 `plugin_manager`。
+- Host 半边（`index.js`）：`export function apply(ctx)`，可选的 `export const inject`。所有注册都走
+  `ctx.effect(...)`，这样它会随插件一起被销毁。
+- Client 半边（`client.js`）：不用 JSX，不用打包器，不 import CSS module。React 从
+  `require('react')` 来；CSS 是一个 React 渲染的 `<style>` 元素（卸载即消失）。
+- 可见文案走 client 的 locale 服务（`register` 要包在 `try`/`catch` 里，因为热重载的再次 apply 会撞上
+  "already registered"）。
 
-- Slots: `sidebar.workspaces` is a single seat owned by `@deepseek-ai/dsh-client-ui-workspace`; its
-  children are `sidebar.workspaces.session.row.action`, `sidebar.session.row.leading`,
-  `sidebar.workspaces.directoryFlow`, `sidebar.session.row.trailing`, `sidebar.session.row.hover`.
-  **There is no seat for a workspace header row** — a badge there has to be generated CSS.
-- Row DOM markers that are stable across releases: `[data-sidebar-list-area]` (the scroller),
-  `[data-row-key="workspace:<id>"]`, `[data-row-key="session:<id>"]`, `aria-selected` on a row,
-  `aria-expanded` on a workspace row.
-- CSS-module class names compile to `<hash>_<local>`; match the stable local suffix
-  (`[class*="sessionRow"]`), never the hash.
-- The running state has no class or attribute of its own: the status dot only exists while a session
-  is not idle, so styling "rows that are working" from the row is unreliable. Style the leading cell
-  (`> [class*="slot"]:first-child`) instead, and never paint the whole row.
-- Theme tokens: prefer `--dsw-alias-*`; do **not** assume `--dsw-alias-brand-primary` is a colour —
-  dark themes may define it near-white. The sidebar bundle pins its own accent for that reason.
+## 已发布侧边栏暴露了什么（实测，不是猜的）
 
-## Verification, honestly
+- 座：`sidebar.workspaces` 是 `@deepseek-ai/dsh-client-ui-workspace` 独占的单座；它的子座有
+  `sidebar.workspaces.session.row.action`、`sidebar.session.row.leading`、
+  `sidebar.workspaces.directoryFlow`、`sidebar.session.row.trailing`、`sidebar.session.row.hover`。
+  **工作区标题行没有座**——要在那里放徽章只能用生成的 CSS。
+- 跨版本稳定的行 DOM 标记：`[data-sidebar-list-area]`（滚动容器）、`[data-row-key="workspace:<id>"]`、
+  `[data-row-key="session:<id>"]`、行上的 `aria-selected`、工作区行上的 `aria-expanded`。
+- CSS module 类名编译成 `<hash>_<local>`；匹配稳定的本地后缀（`[class*="sessionRow"]`），永远别匹配
+  hash。
+- 运行状态没有自己的类名或属性：状态点只在会话不空闲时存在，所以从行上判断"正在跑的行"不可靠。改去
+  修饰前导单元格（`> [class*="slot"]:first-child`），并且不要给整行上色。
+- 主题 token：优先 `--dsw-alias-*`；**不要**假设 `--dsw-alias-brand-primary` 是颜色——深色主题可能把它
+  定义成近白。侧边栏 bundle 自己钉死强调色就是这个原因。
 
-- There is no way to drive the running GUI from a shell here: `http://127.0.0.1:8214` answers 401 to
-  plain HTTP because the desktop shell injects the token, and there is no DOM/screenshot provider.
-  A plugin's own Web route can self-authorize (loopback plus `connection.requestRejection`), which
-  makes it testable with `Invoke-WebRequest`; the page itself is not.
-- Proof that a client half loaded: `cordis_inspect_query` → client / `Slots` / `listSubTree` shows
-  the seat id under its slot.
-- `spawn` with piped stdio fails in this sandbox with `EPERM`; stub `child_process` (or the Host
-  service) in smoke tests instead of shelling out.
-- A Host-half edit does not hot-reload: the route or service it registers only appears after the
-  plugin (or the app) reloads. The client half does hot-reload from the `link:` directory.
-- Never claim a visual change was verified when it was not; say what was checked instead.
+## 验证要诚实
 
-## Style
+- 这里没法从 shell 驱动正在跑的 GUI：`http://127.0.0.1:8214` 对裸 HTTP 回 401，因为桌面壳会注入 token，
+  而且没有 DOM/截图 provider。插件自己的 Web 路由可以自授权（loopback 加
+  `connection.requestRejection`），因而能用 `Invoke-WebRequest` 测；页面本身不行。
+- client 半边已加载的证据：`cordis_inspect_query` → client / `Slots` / `listSubTree` 能在对应座下看到
+  该座 id。
+- 这个沙箱里 `spawn` 带管道 stdio 会 `EPERM`；冒烟测试里打桩 `child_process`（或 Host 服务），别真去
+  起子进程。
+- Host 半边改动不会热重载：它注册的路由或服务要等插件（或应用）重载后才出现。client 半边会从
+  `link:` 目录热重载。
+- 没验证过的视觉改动不许声称验证过；说明你实际检查了什么。
 
-- Plain ESM, JSDoc on exported functions, no dependencies beyond Node built-ins and React.
-- Every CSS rule scoped under `[data-sidebar-list-area]` (or another owned root), local class names
-  prefixed with the plugin's short name.
-- Keep `docs/DETAIL.md` in step with the code: it is what the plugin's detail page shows.
+## 风格
+
+- 朴素 ESM，导出的函数写 JSDoc，除 Node 内置模块与 React 之外不加依赖。
+- 每条 CSS 规则都限定在 `[data-sidebar-list-area]`（或另一个自有根）之下，本地类名带插件短名前缀。
+- `docs/DETAIL.md` 与代码保持同步：插件详情页展示的就是它。

@@ -1,6 +1,6 @@
-// Concatenates several files (or directory listings) from app.asar into one local text file, so the
-// agent can read archive content with the normal file tools (plain Node cannot read asar).
-// ASAR_SRC: ';'-separated paths inside the archive. ASAR_DST: local output file.
+// 把 app.asar 里的多个文件（或目录列表）拼成一个本地文本文件，好让 agent 用普通文件工具读到归档
+// 内容（裸 Node 读不了 asar）。
+// ASAR_SRC：归档内的路径，多个用 ';' 分隔。ASAR_DST：本地输出文件。
 const fs = require('fs')
 
 const srcs = (process.env.ASAR_SRC || '').split(';').filter(Boolean)

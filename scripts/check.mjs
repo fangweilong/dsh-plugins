@@ -1,10 +1,9 @@
 /**
- * Repository check: every package under `packages/` must be a valid DSH plugin bundle.
- *
- * Checks the manifest contract (`dsh.bundle.patch`, `dsh.client`, `exports`), parses the locale
- * files, imports each half so a syntax error surfaces, and confirms the files the runtime needs
- * are actually listed in `files`.
- */
+* 仓库检查：`packages/` 下每个包都必须是合法的 DSH 插件 bundle。
+*
+* 检查 manifest 契约（`dsh.bundle.patch`、`dsh.client`、`exports`），解析 locale 文件，
+* import 两个半边让语法错误浮出来，并确认运行时需要的文件确实列在 `files` 里。
+*/
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -58,10 +57,9 @@ for (const name of readdirSync(packagesDir)) {
     issues.push('missing locale/ directory')
   }
 
-  // Importing each half is the only syntax check available here: the sandbox forbids spawning a
-  // child `node --check`. The client half only needs the Module Loader stub to be importable; a
-  // half that throws on import for any other reason is a warning, not a failure, because it may
-  // legitimately need a runtime this script does not provide.
+  // import 两个半边是这里唯一的语法检查：沙箱不允许起子进程跑 `node --check`。client 半边只要
+  // Module Loader 桩 import 得进来就行；半边因别的原因在 import 时抛错算警告不算失败，因为它可能
+  // 确实需要一个本脚本没提供的运行时。
   for (const file of ['index.js', 'client.js']) {
     const path = join(dir, file)
     if (!existsSync(path)) continue

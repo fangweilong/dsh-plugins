@@ -1,5 +1,5 @@
-// Locate the client bundle that owns HTTP auth: probe candidate packages, report which lib/client.js exist
-// and which of them mention token/authorize/authenticatedUrl. ASAR_DST = output file.
+// 找出掌管 HTTP 鉴权的 client bundle：探一批候选包，报出哪些 lib/client.js 存在、
+// 其中哪些提到 token/authorize/authenticatedUrl。ASAR_DST = 输出文件。
 const fs = require('fs')
 const path = require('path')
 

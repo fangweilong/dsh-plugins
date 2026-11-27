@@ -17,7 +17,8 @@
     "icon.svg",
     "locale",
     "docs",
-    "README.md"
+    "README.md",
+    "README.en.md"
   ],
   "dsh": {
     "bundle": {

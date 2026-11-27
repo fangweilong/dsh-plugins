@@ -1,5 +1,5 @@
-// Regex probe over asar files: SEARCH = JS regex source; ASAR_SRC = ';'-separated file paths.
-// Prints "<file>#<line>  <trimmed match line>" plus one line of left context when useful.
+// 对 asar 内文件做正则探查：SEARCH = JS 正则源码；ASAR_SRC = 文件路径，多个用 ';' 分隔。
+// 输出 "<file>#<line>  <匹配行去空白>"，必要时附一行左侧上下文。
 const fs = require('fs')
 
 const pattern = new RegExp(process.env.SEARCH, 'g')

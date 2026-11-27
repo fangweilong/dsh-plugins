@@ -1,4 +1,4 @@
-// Lists files under a directory inside app.asar (no asar support in plain Node, so run this file with the Electron binary in Node mode).
+// 列出 app.asar 内某个目录下的文件（裸 Node 没有 asar 支持，所以要用 Electron 二进制以 Node 模式跑这个文件）。
 const fs = require('fs')
 const path = require('path')
 
