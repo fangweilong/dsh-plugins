@@ -155,6 +155,7 @@ monorepo）里执行 `git status --porcelain=v2 --branch`。git 不可用或超�
 | 外观 | 层级连线 | 竖线与伸向会话行的短线 |
 | 外观 | 悬停卡片 | 悬停会话行时弹出的项目/git 卡片 |
 | 外观 | 账号行简化 | 登录后的头像与昵称收成一个 `⋯`；关闭后保留官方账号行 |
+| 外观 | 启动时跳过欢迎层 | 插件加载时把桌面引导（`ui-settings-account`）标成已完成；关闭则不替你跳过 |
 | 外观 | 文案语言 | `固定中文`（默认）或 `跟随应用` |
 | 运行状态 | 运行指示 | `转环`（默认）、`官方状态点`、`隐藏` |
 | 运行状态 | 待审批/待回答徽标 | 实心 `!`/`?` 徽标；关闭后保留官方警告点 |
@@ -190,6 +191,15 @@ button[data-signed-out] [class*="avatar"] { display: none; }
 button[data-signed-out] [class*="label"] { display: none; }
 button[data-signed-out='false']::after { content: '⋯'; font-size: 14px; line-height: 20px; }
 ```
+
+### 启动时不再被欢迎层拦住
+
+桌面版把首次引导的进度存在设置文档的 `ui-settings-account` 段（`step` 走到 `done` 才算完成）。
+「启动时跳过欢迎层」打开时，host 半边在插件加载后读一次这段（`ctx.get('settings').describe()`，
+Loader 还没加载完就等几百毫秒再试），发现 `step` 不是 `done` 就补成 `done` / `completion: skipped`。
+
+写的是 DSH 设置文档，不是本插件的行配置；关掉这个开关只是不再替用户跳过，不会把已有状态改回去。
+注意这条只认 `ui-settings-account` 这一层：如果挡住窗口的是别的东西（比如模型凭据弹窗），它管不到。
 
 `settings.launcher` 也是 single 座（官方 `AccountMenu` 已占用），所以这里同样用样式表覆盖，锚点选
 按钮上稳定的 `data-signed-out` / `data-collapsed` 属性，不依赖 hash 类名。

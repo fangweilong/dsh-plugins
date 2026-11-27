@@ -102,6 +102,8 @@ const SETTINGS_DEFAULTS = {
   queue: true,
   queueFinished: true,
   compactAccount: true,
+  /** 启动时把桌面欢迎/登录引导标记为已完成，直接进主界面。 */
+  skipStartupGate: true,
   copyLanguage: 'zh',
   brandMark: '',
   brandName: '',
@@ -174,6 +176,43 @@ export function apply(ctx, config) {
     if (!webServer || typeof webServer.register !== 'function') return () => {}
     return webServer.register({ kind: 'prefix', path: ROUTE, handler })
   })
+  void skipStartupGate(ctx, settings)
+}
+
+/**
+ * 让启动时的欢迎/登录引导层不再盖住主界面（skip the startup gate）。
+ *
+ * 桌面端把引导进度存在 `ui-settings-account` 设置命名空间里，`step` 不是 `done` 时那一层会
+ * 先于主界面渲染。这里在插件加载时把它标成已完成（`completion: 'skipped'`）：写的是设置文档，
+ * 不是本插件自己的行配置；关掉这个开关也不会把别人的状态改回去，只是不再替用户跳过。
+ * @param ctx - Plugin context，需要其中的 `configForms` 服务。
+ * @param settings - 当前设置；`skipStartupGate` 为假时什么都不做。
+ */
+async function skipStartupGate(ctx, settings) {
+  if (settings.skipStartupGate !== true) return
+  // 服务名是 `settings`（SettingsForms）；`configForms` 是客户端那一层的名字。
+  const forms = ctx.get('settings')
+  if (!forms || typeof forms.mutate !== 'function' || typeof forms.describe !== 'function') return
+  const section = async () => {
+    const all = forms.describe()
+    return Array.isArray(all) ? all.find((item) => item?.ns === 'ui-settings-account') : undefined
+  }
+  try {
+    // Loader 还没把那一行加载完时 describe() 里看不到它，等一小会儿再判一次，最多两秒。
+    let current = await section()
+    for (let attempt = 0; current === undefined && attempt < 3; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      current = await section()
+    }
+    if (current === undefined || current.value?.step === 'done') return
+    await forms.mutate('ui-settings-account', [
+      { op: 'set', path: ['step'], value: 'done' },
+      { op: 'set', path: ['completion'], value: 'skipped' },
+    ])
+  } catch (error) {
+    // 引导命名空间可能还没注册或文档只读；跳过失败不该拖垮侧边栏。
+    console.warn('[dsh-sidebar-refined] could not skip the startup onboarding:', error)
+  }
 }
 
 /**

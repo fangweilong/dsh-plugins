@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-refined",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "description": "Refined DSH sidebar: workspace cards, readable levels, configurable running/pending indicators, a session queue, project/git badges, and a customizable brand, with settings stored in the DSH profile.",
   "type": "module",

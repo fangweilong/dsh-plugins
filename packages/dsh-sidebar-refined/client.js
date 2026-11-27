@@ -130,6 +130,7 @@ window.__ModuleLoader__.load({
         queue: 'Show the session queue',
         queueFinished: 'Keep finished sessions until opened',
         compactAccount: 'Compact account row (avatar and name become …)',
+        skipStartupGate: 'Skip the startup welcome / sign-in layer',
         settingsBrand: 'Brand',
         brandMark: 'Logo image',
         brandMarkHint: 'An https image URL, or pick a file below',
@@ -190,6 +191,7 @@ window.__ModuleLoader__.load({
         queue: '显示会话队列',
         queueFinished: '已完成会话保留到打开为止',
         compactAccount: '账号行简化（头像与昵称收成「…」）',
+        skipStartupGate: '跳过启动时的欢迎 / 登录层',
         settingsBrand: '品牌',
         brandMark: 'Logo 图片',
         brandMarkHint: 'https 图片地址，或点下方按钮选本地图片',
@@ -390,6 +392,8 @@ window.__ModuleLoader__.load({
       queueFinished: true,
       /** 底部账号行只留一个 `⋯`，不显示登录用户的头像与昵称。 */
       compactAccount: true,
+      /** 启动时把桌面欢迎/登录引导标成已完成，直接进主界面（写 DSH 设置文档）。 */
+      skipStartupGate: true,
       /** 本插件自己的文案语言：固定语言 id，或 `auto` 跟随应用。 */
       copyLanguage: 'zh',
       /** 自定义品牌图案：`http(s)` 图片地址、`data:image/...`，或本地图片的绝对路径。 */
@@ -2090,6 +2094,7 @@ window.__ModuleLoader__.load({
           toggleRow('hoverCard'),
           toggleRow('compactAccount'),
           selectRow('copyLanguage', [['zh', 'copyLanguageZh'], ['auto', 'copyLanguageAuto']]),
+          toggleRow('skipStartupGate'),
         ]),
         group('settingsStatus', [
           selectRow('statusIndicator', [
