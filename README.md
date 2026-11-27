@@ -56,3 +56,7 @@ to share code; nothing in the install path depends on `pnpm install`.
 4. Add a row to the table above and a `scripts/<bundle>/` smoke test.
 
 Conventions that the code in this repo follows are written down in [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE)
