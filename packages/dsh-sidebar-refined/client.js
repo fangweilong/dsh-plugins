@@ -1263,6 +1263,15 @@ window.__ModuleLoader__.load({
       return value
     }
 
+    /**
+     * 一个永不变化、也永远为空的 store：给这一版没提供某服务的构建用。座照旧注册，只是渲染不出
+     * 东西——好过整个 client 半边在 apply 阶段抛错。
+     */
+    const EMPTY_STORE = {
+      subscribe: () => () => {},
+      getSnapshot: () => undefined,
+    }
+
     /** The workspace snapshot as a store, so components can share the polling subscription. */
     const snapshotStore = {
       subscribe: (listener) => subscribe(listener),
@@ -2140,8 +2149,10 @@ window.__ModuleLoader__.load({
        * @param ctx - Client context.
        */
       apply(ctx) {
-        const statusStore = ctx.uiSession.sessionStatus
-        const listStore = ctx.sessions.list
+        // 服务缺失时不抛错：inject 已经保证这一版有它们，但座约定了变（或构建被裁剪）时，
+        // 侧边栏的其余部分仍应工作，只是队列与徽章画不出来。
+        const statusStore = ctx.uiSession?.sessionStatus ?? EMPTY_STORE
+        const listStore = ctx.sessions?.list ?? EMPTY_STORE
         const settingsStore = createSettingsStore()
         // 快照轮询拿到配置后交给设置 store：手改 profile 文件也能在下一轮生效。
         remoteSettingsStores.add(settingsStore)

@@ -267,6 +267,9 @@ knowing:
   seat between the workspace list and the footer. It takes a full row with `:has()` and `order: -1`; if
   the footer stops being a wrapping flex row the queue still works, but it sits on the same line as the
   settings buttons instead of above them.
+- the dock and the live indicators read two services, `uiSession.sessionStatus` and `sessions.list`.
+  A build that provides neither still gets the seats registered and the rest of the sidebar working;
+  only the dock and the indicators go missing, instead of the whole client half failing to apply.
 - the status indicators hide the official dot with `opacity: 0`. A future build that draws something
   else into that cell for an active session would be hidden along with it.
 - the queue's copy defaults to Chinese (the settings card's "Copy language" lives in the profile like
