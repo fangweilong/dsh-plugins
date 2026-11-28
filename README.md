@@ -34,6 +34,25 @@ plugin_manager  action=list_bundles
 安装会把该目录以 `link:` 依赖挂进当前 profile，所以改完下一步重载就生效；client 半边通常自己热重载，
 host 半边改动需要重载插件（或重启应用）。卸载用 `action=remove_bundle` 加包名。
 
+### 一键安装（脚本）
+
+`install-plugins.ps1` 把上面这套流程收成一条命令：市场插件 `dshmarket`、本仓库 `packages/` 下的每个
+bundle（自动发现，不写死名字），再加 `plugins.txt` 里你列的插件，一次装完。
+
+```
+plugins.txt                  # 一行一个插件：npm 名、name@版本、github:owner/repo、
+                             # 绝对本地目录、tgz 地址；# 开头是注释
+.\install-plugins.cmd        # 双击就行；等价于 pwsh -File .\install-plugins.ps1
+```
+
+开关：`-DryRun` 只打印将要执行的命令、不动任何东西；`-Force` 把已装的重新 add（升级或重新链接）；
+`-SkipMarket` / `-SkipRepo` 跳过分组；`-Profile web` 换 profile；`-Dsh <路径>` 指定 dsh 启动器。
+
+每一项跑的都是 `dsh plugin --profile <profile> add <spec>`——插件管理器自己那条路：pnpm 装进 profile，
+DSH 随后把声明了 `dsh.bundle.patch` 的包并进 `dsh.profile.bundles`。已装的默认跳过，所以重复运行是安全的，
+也不会顺手把 `dshmarket` 更到别的版本。装完重启 DeepSeek Harness 生效（host 半边不热重载），
+逐项结果和日志在 `.scratch/install-plugins-<时间戳>.log`。
+
 ## 开发
 
 ```

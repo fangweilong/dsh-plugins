@@ -1,0 +1,2 @@
+# cmd.exe 对 LF 结尾的批处理不总是可靠（label/goto），所以仓库里统一存 CRLF。
+*.cmd text eol=crlf
