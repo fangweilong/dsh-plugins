@@ -10,6 +10,7 @@
 | 包 | 作用 |
 | --- | --- |
 | [`dsh-sidebar-refined`](packages/dsh-sidebar-refined/README.md) | 重绘 Web 侧边栏：工作区卡片、看得清的树、可辨识的运行状态、收敛成一行的菜单，以及每个工作区标题上的项目类型与 git 徽章。 |
+| [`dsh-telemetry-control`](packages/dsh-telemetry-control/README.md) | 一个页面管住 DSH 的四条上报通道（产品埋点、遥测导出器、会话遥测、插件包清单），装上去默认全关，逐条可开可关。 |
 
 ## 目录结构
 
@@ -59,6 +60,8 @@ DSH 随后把声明了 `dsh.bundle.patch` 的包并进 `dsh.profile.bundles`。�
 node scripts/check.mjs                                   # manifest + locale + 两个半边
 node scripts/sidebar-refined/smoke-host.mjs              # host 路由（打桩 context）
 node scripts/sidebar-refined/smoke-client.mjs            # client 半边（打桩 Module Loader）
+node scripts/telemetry-control/smoke-host.mjs            # 遥测开关：默认全关、路由读写与鉴权
+node scripts/telemetry-control/smoke-client.mjs          # 遥测面板：槽位、文案、拨开关
 ```
 
 `pnpm-workspace.yaml` 在这里是为了将来第二个 bundle 要共用代码时能互相 link；安装路径不依赖

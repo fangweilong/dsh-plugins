@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "遥测开关",
+    "description": "逐条关闭 DSH 的上报通道，安装后默认全关。",
+    "detail": "docs/DETAIL.md"
+  }
+}

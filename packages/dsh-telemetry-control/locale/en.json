@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Telemetry Control",
+    "description": "Switch off each DSH reporting channel, all off by default once installed.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}

@@ -10,6 +10,7 @@ under `packages/` is one independently installable bundle; shared tooling lives 
 | Package | What it does |
 | --- | --- |
 | [`dsh-sidebar-refined`](packages/dsh-sidebar-refined/README.en.md) | Restyles the web sidebar: workspace cards, a visible tree, a legible running state, one row menu, and project-type + git badges on each workspace header. |
+| [`dsh-telemetry-control`](packages/dsh-telemetry-control/README.en.md) | One page for DSH's four reporting channels (product analytics, telemetry exporter, session telemetry, plugin package inventory) — all off once installed, each switchable. |
 
 ## Layout
 
@@ -42,6 +43,8 @@ package name.
 node scripts/check.mjs                                   # manifest + locales + both halves
 node scripts/sidebar-refined/smoke-host.mjs              # Host route against a stub context
 node scripts/sidebar-refined/smoke-client.mjs            # Client half against a stub Module Loader
+node scripts/telemetry-control/smoke-host.mjs            # Telemetry control: off-by-default pass, route auth
+node scripts/telemetry-control/smoke-client.mjs          # Telemetry panel: slots, copy, toggling
 ```
 
 `pnpm-workspace.yaml` is present so the packages can be linked together once a second bundle needs
