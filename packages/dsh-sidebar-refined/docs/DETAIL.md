@@ -157,8 +157,9 @@ monorepo）里执行 `git status --porcelain=v2 --branch`。git 不可用或超�
 | 外观 | 层级连线 | 竖线与伸向会话行的短线 |
 | 外观 | 悬停卡片 | 悬停会话行时弹出的项目/git 卡片 |
 | 外观 | 账号行简化 | 登录后的头像与昵称收成一个 `⋯`；关闭后保留官方账号行 |
-| 外观 | 启动时跳过欢迎层 | 插件加载时把桌面引导（`ui-settings-account`）标成已完成；关闭则不替你跳过 |
 | 外观 | 文案语言 | `固定中文`（默认）或 `跟随应用` |
+| 启动 | 跳过欢迎层 | 插件加载时把桌面引导（`ui-settings-account`）标成已完成；关闭则不替你跳过 |
+| 启动 | 启动时最大化窗口 | 桌面端启动后把主窗口最大化（等同标题栏上的最大化按钮，不是全屏）；Web 端没有窗口可操作 |
 | 运行状态 | 运行指示 | `转环`（默认）、`官方状态点`、`隐藏` |
 | 运行状态 | 待审批/待回答徽标 | 实心 `!`/`?` 徽标；关闭后保留官方警告点 |
 | 工作区徽章 | 项目类型 | 类型片 |
@@ -197,7 +198,7 @@ button[data-signed-out='false']::after { content: '⋯'; font-size: 14px; line-h
 ### 启动时不再被欢迎层拦住
 
 桌面版把首次引导的进度存在设置文档的 `ui-settings-account` 段（`step` 走到 `done` 才算完成）。
-「启动时跳过欢迎层」打开时，host 半边在插件加载后读一次这段（`ctx.get('settings').describe()`，
+「跳过欢迎层」打开时，host 半边在插件加载后读一次这段（`ctx.get('settings').describe()`，
 Loader 还没加载完就等几百毫秒再试），发现 `step` 不是 `done` 就补成 `done` / `completion: skipped`。
 
 写的是 DSH 设置文档，不是本插件的行配置；关掉这个开关只是不再替用户跳过，不会把已有状态改回去。
@@ -205,6 +206,38 @@ Loader 还没加载完就等几百毫秒再试），发现 `step` 不是 `done` 
 
 `settings.launcher` 也是 single 座（官方 `AccountMenu` 已占用），所以这里同样用样式表覆盖，锚点选
 按钮上稳定的 `data-signed-out` / `data-collapsed` 属性，不依赖 hash 类名。
+
+### 启动时把窗口最大化
+
+桌面壳没有窗口状态的配置，也没有给渲染进程的窗口控制通道：`createWindow` 里尺寸是硬编码的
+1280 × 820（`lib/main.js`），`DESKTOP_IPC` 里只有"全屏状态变化"的广播，没有任何"设为最大化"
+的入口——所以每次启动都是一个小窗口，用户得自己点一下最大化。
+
+「启动时最大化窗口」打开时（默认开），host 半边在插件加载后用 `ctx.get('subprocess')` 起一个
+隐藏的 PowerShell：
+
+1. 沿**自己的父进程链**往上找到壳进程（Host 是壳的子进程，中间可能夹着 subprocess 服务的包装
+   进程）；万一壳不是 Host 的祖先（别的启动方式），再用窗口标题兜底——Electron 的主窗口标题里
+   带产品名。两种条件都不满足的窗口一律不碰，所以同时开着的浏览器、编辑器不会被误伤；
+2. 在这条链的进程里挑顶层窗口（类名 `Chrome_WidgetWin_1`），**并且必须是已经显示出来的窗口**：
+   壳是 `show: false` 建窗、稍后才 show 的，对着隐藏窗口下的最大化会被随后的 show 顶掉，所以
+   脚本跳过 `IsOffscreen` 的窗口；
+3. 用 UI Automation 的 `WindowPattern.SetWindowVisualState(Maximized)` 把它最大化——与点标题栏
+   上的最大化按钮是同一套接口，**不是全屏**（窗口模式不变，标题栏、控制按钮与任务栏都还在）；
+4. 20 秒内每 400 毫秒看一遍，最多动手 3 次：窗口还没出现就等着，出现后还不是最大化就再试一次
+   （覆盖被 show 顶掉的情况），一旦看到 `Maximized` 立刻收工——之后用户手动还原不会被反复顶回。
+
+用 UIA 而不是 `Add-Type -TypeDefinition` 内联 P/Invoke，是因为后者会去拉 `csc.exe` 编 C#，在
+受限进程里会直接报 "A required privilege is not held by the client"；加载两个 GAC 程序集不需
+编译器。这条只在 Windows 桌面端有效（Web 端没有窗口可操作），失败时只写一条日志、不影响侧边栏
+的其它功能：拿不到窗口最多是"这次没最大化"。
+
+辅助脚本把自己的每一步写进诊断日志 `~/.dsh/logs/dsh-sidebar-refined-maximize.log`（超过
+64 KiB 时整份重写）：桌面壳不把 Host 的 stdout 落盘，没有这份记录就无法区分"辅助进程没起来"
+"父进程链不对""被 UIPI 挡了"这三种情况。
+
+保存设置会重载本插件的 host 半边，于是这段逻辑会再跑一次；此时窗口已经是最大化状态，脚本发现
+`WindowVisualState` 已是 `Maximized` 就什么都不做。
 
 ## 已知取舍（Known trade-offs）
 

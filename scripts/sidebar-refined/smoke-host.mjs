@@ -14,6 +14,14 @@ const workspaces = [
   { id: 'w-gone', title: 'Missing', path: `${fixtureRoot}does-not-exist`, sessionIds: [] },
 ]
 
+/** 「启动时最大化窗口」请求过的辅助进程（只记录，不执行）。 */
+const helperSpawns = []
+
+/** 空输出流替身，形状与 subprocess 服务收集到的 stdout / stderr 一致。 */
+function emptyStream() {
+  return { readFrom: () => ({ text: '', nextOffset: 0, lossy: false }) }
+}
+
 let route = null
 const ctx = {
   effect: (fn) => fn(),
@@ -23,11 +31,22 @@ const ctx = {
     if (name === 'subprocess') {
       // DSH host 是进程外起子进程的；这个沙箱里 Node 没法给子进程接管道 stdio（spawn EPERM），
       // 所以桩直接回放从 fixture 仓库抓下来的 porcelain v2 输出，而不是真去执行 git。
+      // 「启动时最大化窗口」会另外起一个隐藏的 PowerShell（没有 cwd），这里只记录请求，不真的执行。
       return {
         resolveExecutable: async (command) => command,
         spawn: (spec) => {
-          const inRust = spec.cwd.includes('rust')
-          const inFrontend = spec.cwd.includes('frontend')
+          const argv = Array.isArray(spec.argv) ? spec.argv : []
+          if (/powershell(\.exe)?$/i.test(argv[0] ?? '')) {
+            helperSpawns.push(spec)
+            return {
+              collected: { stdout: emptyStream(), stderr: emptyStream() },
+              done: Promise.resolve({ exitCode: 0, signal: null }),
+              terminate: () => {},
+            }
+          }
+          const cwd = typeof spec.cwd === 'string' ? spec.cwd : ''
+          const inRust = cwd.includes('rust')
+          const inFrontend = cwd.includes('frontend')
           const stdout = inRust
             ? [
               '# branch.oid 19d4f9a8018f5b473c0d84a5e9b8148d84fd1203',
@@ -88,4 +107,15 @@ for (const [label, pathname, method, headers, address] of [
 }
 
 console.log('fixtures present:', workspaces.map((workspace) => `${workspace.id}=${existsSync(workspace.path)}`).join(' '))
+
+// 默认设置开着「启动时最大化窗口」，所以 apply() 之后应该有一笔辅助进程请求；解码它传的脚本，
+// 确认交给 PowerShell 的确实是最大化那一套调用（EncodedCommand 是 UTF-16LE 的 base64）。
+const helper = helperSpawns[0]
+const helperScript = helper ? Buffer.from(helper.argv.at(-1) ?? '', 'base64').toString('utf16le') : ''
+console.log(
+  'startup helper:',
+  `spawns=${helperSpawns.length}`,
+  `argv=${helper ? helper.argv.slice(1, 6).join(' ') : '(none)'}`,
+  `maximize=${helperScript.includes('SetWindowVisualState') && helperScript.includes('Maximized')}`,
+)
 

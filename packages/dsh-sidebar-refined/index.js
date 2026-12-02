@@ -20,6 +20,8 @@ const ROUTE = '/dsh-sidebar-refined'
 const STATE_PATH = `${ROUTE}/state`
 /** Settings are written back to the profile, so they need a route of their own. */
 const SETTINGS_PATH = `${ROUTE}/settings`
+/** 临时诊断路由（排查完删除）：手动重跑一次最大化辅助进程。 */
+const MAXIMIZE_NOW_PATH = `${ROUTE}/maximize-now`
 /** 自定义 Logo 若是本地图片，浏览器读不到，由这条路由回传字节。 */
 const BRAND_MARK_PATH = `${ROUTE}/brand-mark`
 /** 一个 Logo 不该比这更大；超出就当作配置写错了，回 404 让客户端回落官方图标。 */
@@ -47,6 +49,21 @@ const GIT_TTL_MS = 20_000
 const GIT_TIMEOUT_MS = 4_000
 /** A workspace nested in a monorepo may sit deep below its repository root. */
 const MAX_GIT_WALK_UP = 12
+
+/**
+ * 主窗口不是本插件创建的：桌面壳先启动 Host，再开窗，插件只能事后找到那个窗口并改它的状态。
+ * 所以启动时轮询一段时间（窗口可能晚几秒才出现），等它真正可见再动手，最多试几次。
+ */
+const MAXIMIZE_POLL_MS = 400
+const MAXIMIZE_POLL_TOTAL_MS = 20_000
+/** 一次启动最多试几回：够覆盖"最大化被随后的 show() 顶掉"，又不会和用户手动还原打架。 */
+const MAXIMIZE_MAX_ATTEMPTS = 3
+
+/**
+ * 最大化辅助脚本的诊断日志：桌面壳不把 Host 的 stdout 落盘，出问题只能靠这个文件。
+ * 超过 64 KiB 时脚本会整份重写，避免无限增长。
+ */
+const MAXIMIZE_LOG_PATH = path.join(homedir(), '.dsh', 'logs', 'dsh-sidebar-refined-maximize.log')
 
 /**
  * Dependency names that make a `package.json` project a frontend rather than a plain Node project.
@@ -104,6 +121,8 @@ const SETTINGS_DEFAULTS = {
   compactAccount: true,
   /** 启动时把桌面欢迎/登录引导标记为已完成，直接进主界面。 */
   skipStartupGate: true,
+  /** 启动时把桌面主窗口最大化（等价于点标题栏上的最大化，不是全屏）；仅 Windows 桌面端有窗口可操作。 */
+  maximizeOnStartup: true,
   copyLanguage: 'zh',
   brandMark: '',
   brandName: '',
@@ -177,6 +196,7 @@ export function apply(ctx, config) {
     return webServer.register({ kind: 'prefix', path: ROUTE, handler })
   })
   void skipStartupGate(ctx, settings)
+  void maximizeStartupWindow(ctx, settings)
 }
 
 /**
@@ -216,6 +236,198 @@ async function skipStartupGate(ctx, settings) {
 }
 
 /**
+ * 把桌面主窗口最大化的 PowerShell 程序，用 `-EncodedCommand` 传进去（省掉多层引号转义）。
+ *
+ * 为什么得多起一个进程：Host 跑在普通 Node 里，没有任何 FFI 通道能直接调 Win32；而 DSH 的
+ * subprocess 服务是官方给插件起子进程的入口（`runGitStatus` 用的也是它）。
+ * 为什么用 UIA 的 `WindowPattern` 而不是内联 P/Invoke：`SetWindowVisualState(Maximized)` 与点
+ * 标题栏上的最大化按钮是同一套窗口接口；而 `Add-Type -TypeDefinition` 会去拉 `csc.exe` 编 C#，
+ * 在受限进程里直接报 "A required privilege is not held by the client"，加载两个 GAC 程序集
+ * 则不需要编译器。
+ * 为什么只认祖先链：壳会开好几个顶层窗口（欢迎层、主窗口），同一台机器上还可能有别的 Electron
+ * 应用；沿父进程链走，只会碰到自己这一棵树上的窗口。
+ * 最大化不是全屏：窗口模式不变，标题栏、控制按钮与任务栏都还在。
+ */
+/**
+ * 生成最大化辅助脚本（builds the PowerShell helper that maximizes the shell window）。
+ *
+ * 桌面壳没有窗口状态配置（`createWindow` 里尺寸硬编码，也没有相关 IPC），只能在插件这一层补：
+ * 起一个隐藏的 PowerShell，沿父进程链找到壳，再把壳的顶层窗口最大化。不用
+ * `Add-Type -TypeDefinition`（内联 C# 要拉 csc.exe，受限进程会报 "A required privilege is not
+ * held by the client"），改用系统自带的 UIAutomation 程序集。
+ *
+ * Host 的 stdout 不会落盘，所以脚本自己把每一步写进诊断日志：拿不到窗口时，没这份记录就只能
+ * 猜是没起来、还是父进程链不对、还是被 UIPI 挡了。
+ * @param diagPath - 诊断日志的绝对路径。
+ * @returns 交给 `-EncodedCommand` 的脚本文本。
+ */
+function buildMaximizeScript(diagPath) {
+  const quoted = "'" + diagPath.replace(/'/g, "''") + "'"
+  return `$ErrorActionPreference = 'Stop'
+$pollMs = ${MAXIMIZE_POLL_MS}
+$totalMs = ${MAXIMIZE_POLL_TOTAL_MS}
+$maxAttempts = ${MAXIMIZE_MAX_ATTEMPTS}
+$diagPath = ${quoted}
+$log = New-Object 'System.Collections.Generic.List[string]'
+function Note([string]$text) { [void]$log.Add(((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $text)) }
+$code = 0
+
+try {
+  if ((Test-Path -LiteralPath $diagPath) -and ((Get-Item -LiteralPath $diagPath).Length -gt 65536)) {
+    Remove-Item -LiteralPath $diagPath -Force -ErrorAction SilentlyContinue
+  }
+} catch { }
+
+try {
+  try {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+  } catch { throw ('uia-unavailable: ' + $_.Exception.Message) }
+
+  # Host 是壳的子进程，中间可能还夹着 subprocess 服务的包装进程，所以沿父进程链走到顶。
+  $chain = New-Object 'System.Collections.Generic.HashSet[int]'
+  [void]$chain.Add([int]$PID)
+  $current = $PID
+  $walked = 0
+  $trail = @()
+  for ($step = 0; $step -lt 12; $step++) {
+    $record = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $current) -ErrorAction SilentlyContinue
+    if ($null -eq $record) { break }
+    $trail += ('{0}:{1}' -f $record.ProcessId, $record.Name)
+    $parent = [int]$record.ParentProcessId
+    if ($parent -le 0) { break }
+    [void]$chain.Add($parent)
+    $current = $parent
+    $walked++
+  }
+  Note ('helper={0} walked={1} chain=[{2}]' -f $PID, $walked, ($trail -join ' < '))
+  if ($walked -eq 0) { throw 'no-parent-chain' }
+
+  $handled = New-Object 'System.Collections.Generic.HashSet[long]'
+  $attempts = 0
+  $applied = 0
+  $satisfied = $false
+  $deadline = (Get-Date).AddMilliseconds($totalMs)
+  while ((Get-Date) -lt $deadline) {
+    foreach ($window in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+      if ($window.Current.ClassName -ne 'Chrome_WidgetWin_1') { continue }
+      $handle = [long]$window.Current.NativeWindowHandle
+      if ($handle -eq 0) { continue }
+      $inChain = $chain.Contains([int]$window.Current.ProcessId)
+      # 父进程链覆盖不到的启动方式（壳不是 Host 的祖先）用窗口标题兜底：Electron 标题带产品名。
+      $byTitle = ([string]$window.Current.Name) -like '*DeepSeek Harness*'
+      if (-not ($inChain -or $byTitle)) { continue }
+      if ($handled.Add($handle)) {
+        Note ('candidate hwnd={0} pid={1} offscreen={2} inChain={3} title={4}' -f $handle, $window.Current.ProcessId, $window.Current.IsOffscreen, $inChain, $window.Current.Name)
+      }
+      # 窗口还没 show 出来时最大化会被随后的 show() 顶掉，等它真正可见再动手。
+      if ($window.Current.IsOffscreen) { continue }
+      if ($attempts -ge $maxAttempts) { continue }
+      try {
+        $pattern = $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+        if ($pattern.Current.WindowVisualState -eq [System.Windows.Automation.WindowVisualState]::Maximized) {
+          # 已经是最大化（例如保存设置后重载插件）——这一轮就算达成，轮询可以提前收工。
+          $satisfied = $true
+          continue
+        }
+        $pattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
+        $attempts++
+        $applied++
+        Note ('maximized hwnd={0} attempt={1}' -f $handle, $attempts)
+      } catch {
+        $attempts++
+        Note ('pattern-failed hwnd={0} attempt={1}: {2}' -f $handle, $attempts, $_.Exception.Message)
+      }
+    }
+    if ($satisfied) { break }
+    Start-Sleep -Milliseconds $pollMs
+  }
+  Note ('done applied={0} attempts={1} candidates={2}' -f $applied, $attempts, $handled.Count)
+  if ($handled.Count -eq 0) { $code = 4 }
+} catch {
+  Note ('failed: ' + $_.Exception.Message)
+  $code = 1
+}
+
+try { Add-Content -LiteralPath $diagPath -Value ([string[]]$log.ToArray()) -Encoding UTF8 } catch { }
+exit $code
+`
+}
+
+/**
+ * 启动时把桌面主窗口最大化一次（maximize the shell window on startup）。
+ *
+ * 桌面壳没有窗口状态配置（`createWindow` 里尺寸是硬编码的，也没有相关 IPC），所以只能在插件
+ * 这一层补：起一个隐藏的 PowerShell，沿父进程链找到壳，再把壳的顶层窗口最大化。
+ *
+ * 三条约束：只碰自己这条祖先链上的窗口；每个窗口只处理一次；失败只写日志不抛错——拿不到窗口
+ * 最多是"这次没最大化"，不该影响侧边栏的其它功能。
+ * @param ctx - Plugin context，需要其中的 `subprocess` 服务。
+ * @param settings - 当前设置；`maximizeOnStartup` 为假时什么都不做。
+ */
+async function maximizeStartupWindow(ctx, settings, options = {}) {
+  // `force` 只给手动重跑用（诊断路由），正常启动一律看设置。
+  if (options.force !== true && settings.maximizeOnStartup !== true) return
+  // 只有 Windows 桌面端存在可操作的窗口；Web 端与其它平台直接跳过。
+  if (process.platform !== 'win32') return
+  const subprocess = ctx.get('subprocess')
+  if (!subprocess || typeof subprocess.spawn !== 'function') {
+    console.warn(`[dsh-sidebar-refined] startup maximize skipped: the subprocess service is unavailable (diagnostics: ${MAXIMIZE_LOG_PATH})`)
+    return
+  }
+  const executable = await resolvePowerShell(subprocess)
+  if (!executable) {
+    console.warn('[dsh-sidebar-refined] startup maximize skipped: powershell.exe was not found')
+    return
+  }
+  // PowerShell 的 -EncodedCommand 收 UTF-16LE 的 base64，这样脚本里的换行与引号都不经过 shell。
+  const encoded = Buffer.from(buildMaximizeScript(MAXIMIZE_LOG_PATH), 'utf16le').toString('base64')
+  let handle
+  try {
+    handle = subprocess.spawn({
+      argv: [executable, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 8_192 }, stderr: { maxBytes: 8_192 } },
+    })
+  } catch (error) {
+    console.warn('[dsh-sidebar-refined] startup maximize skipped: could not start the helper:', error)
+    return
+  }
+  // 不 await：窗口要等几秒才出现，为它挡住插件加载没有意义；非零退出留一条日志。
+  Promise.resolve(handle.done).then((result) => {
+    if (result && typeof result === 'object' && result.exitCode === 0) return
+    let detail = ''
+    try {
+      detail = handle.collected?.stderr?.readFrom(0)?.text?.trim() ?? ''
+    } catch {
+      // 缓冲区已经随进程回收，没得读了。
+    }
+    console.warn(`[dsh-sidebar-refined] the startup maximize helper exited with ${result?.exitCode ?? 'error'} ${detail} (diagnostics: ${MAXIMIZE_LOG_PATH})`.trim())
+  }, () => {})
+}
+
+/**
+ * 找 `powershell.exe`：优先用系统目录里的绝对路径，只有装在别处才让服务按 PATH 解析。
+ * @param subprocess - The DSH subprocess service.
+ * @returns 绝对路径；找不到 PowerShell 时为 null。
+ */
+async function resolvePowerShell(subprocess) {
+  const root = process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows'
+  const absolute = path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  try {
+    await fs.access(absolute)
+    return absolute
+  } catch {
+    if (typeof subprocess.resolveExecutable !== 'function') return null
+    try {
+      return await subprocess.resolveExecutable('powershell.exe')
+    } catch {
+      return null
+    }
+  }
+}
+
+/**
  * 通过 DSH 的 configEditor 把设置写进 profile 的配置补丁。
  *
  * 这是官方给插件改自己配置的唯一通道：configEditor 负责加文件锁、校验、原子写入，并在
@@ -251,6 +463,15 @@ function createHandler(ctx, settingsApi) {
     }
     if (pathname === BRAND_MARK_PATH) {
       await handleBrandMark(ctx, settingsApi, request, response)
+      return
+    }
+    if (pathname === MAXIMIZE_NOW_PATH) {
+      if (!authorize(ctx, request)) {
+        sendJSON(response, 403, { error: 'forbidden' })
+        return
+      }
+      void maximizeStartupWindow(ctx, { maximizeOnStartup: true }, { force: true })
+      sendJSON(response, 200, { started: true, log: MAXIMIZE_LOG_PATH })
       return
     }
     if (pathname === SETTINGS_PATH) {

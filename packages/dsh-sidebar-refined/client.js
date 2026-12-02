@@ -110,6 +110,7 @@ window.__ModuleLoader__.load({
         copyLanguageZh: 'Chinese, fixed',
         copyLanguageAuto: 'Follow the app',
         settingsLook: 'Look',
+        settingsStartup: 'Startup',
         settingsStatus: 'Live state',
         settingsBadges: 'Workspace badges',
         settingsQueue: 'Session queue',
@@ -131,6 +132,7 @@ window.__ModuleLoader__.load({
         queueFinished: 'Keep finished sessions until opened',
         compactAccount: 'Compact account row (avatar and name become …)',
         skipStartupGate: 'Skip the startup welcome / sign-in layer',
+        maximizeOnStartup: 'Maximize the window on startup (desktop app)',
         settingsBrand: 'Brand',
         brandMark: 'Logo image',
         brandMarkHint: 'An https image URL, or pick a file below',
@@ -171,6 +173,7 @@ window.__ModuleLoader__.load({
         copyLanguageZh: '固定中文',
         copyLanguageAuto: '跟随应用',
         settingsLook: '外观',
+        settingsStartup: '启动',
         settingsStatus: '运行状态',
         settingsBadges: '工作区徽章',
         settingsQueue: '会话队列',
@@ -192,6 +195,7 @@ window.__ModuleLoader__.load({
         queueFinished: '已完成会话保留到打开为止',
         compactAccount: '账号行简化（头像与昵称收成「…」）',
         skipStartupGate: '跳过启动时的欢迎 / 登录层',
+        maximizeOnStartup: '启动时最大化窗口（桌面端）',
         settingsBrand: '品牌',
         brandMark: 'Logo 图片',
         brandMarkHint: 'https 图片地址，或点下方按钮选本地图片',
@@ -394,6 +398,8 @@ window.__ModuleLoader__.load({
       compactAccount: true,
       /** 启动时把桌面欢迎/登录引导标成已完成，直接进主界面（写 DSH 设置文档）。 */
       skipStartupGate: true,
+      /** 启动时把桌面主窗口最大化（等价于点标题栏上的最大化，不是全屏）；Web 端无窗口可操作。 */
+      maximizeOnStartup: true,
       /** 本插件自己的文案语言：固定语言 id，或 `auto` 跟随应用。 */
       copyLanguage: 'zh',
       /** 自定义品牌图案：`http(s)` 图片地址、`data:image/...`，或本地图片的绝对路径。 */
@@ -2103,7 +2109,10 @@ window.__ModuleLoader__.load({
           toggleRow('hoverCard'),
           toggleRow('compactAccount'),
           selectRow('copyLanguage', [['zh', 'copyLanguageZh'], ['auto', 'copyLanguageAuto']]),
+        ]),
+        group('settingsStartup', [
           toggleRow('skipStartupGate'),
+          toggleRow('maximizeOnStartup'),
         ]),
         group('settingsStatus', [
           selectRow('statusIndicator', [
